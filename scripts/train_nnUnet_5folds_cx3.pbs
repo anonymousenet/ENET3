@@ -1,0 +1,49 @@
+#!/bin/bash
+#PBS -N train_nnUnet_5fold
+#PBS -l walltime=72:00:00
+#PBS -l select=1:ncpus=8:mem=32gb:ngpus=1:gpu_type=RTX6000
+
+# Load conda
+eval "$(~/anaconda3/bin/conda shell.bash hook)"
+conda activate ENET_ENV_V3
+
+# Move to working dir
+cd $PBS_O_WORKDIR
+
+# Set nnU-Net paths
+export nnUNet_raw="$PBS_O_WORKDIR/nnUNet_raw"
+export nnUNet_preprocessed="$PBS_O_WORKDIR/nnUNet_preprocessed"
+export nnUNet_results="$PBS_O_WORKDIR/nnUNet_results"
+
+DATASET_ID=003
+
+nvidia-smi
+
+echo "-----------------------------------------------------"
+echo "Experiment Configuration:"
+echo "Dataset ID: $DATASET_ID"
+echo "Network: 2D nnUNet"
+echo "Number of folds: 5 (folds 0 through 4)"
+echo "nnUNet raw data directory: $nnUNet_raw"
+echo "nnUNet preprocessed data directory: $nnUNet_preprocessed"
+echo "nnUNet results directory: $nnUNet_results"
+echo "Number of DA workers: $nnUNet_n_proc_DA"
+echo "-----------------------------------------------------"
+
+# Check dataset exists
+ls -lh $nnUNet_preprocessed/Dataset${DATASET_ID}_SkinSegWithNoSkin || {
+    echo "Preprocessed dataset not found at $nnUNet_preprocessed/Dataset${DATASET_ID}_SkinSegWithNoSkin. Exiting."
+    exit 1
+}
+
+# Loop through folds
+for FOLD in {0..4}; do
+    echo "Starting training for Fold $FOLD..."
+    nnUNetv2_train $DATASET_ID 2d $FOLD --npz || {
+        echo "Training failed for Fold $FOLD. Exiting."
+        exit 1
+    }
+    echo "Finished training for Fold $FOLD."
+done
+
+echo "All folds completed."

@@ -1,0 +1,39 @@
+#PBS -N easi4_raw_effnetv2s
+#PBS -l walltime=6:00:00
+#PBS -l select=1:ncpus=8:mem=32gb:ngpus=1:gpu_type=L40S
+#PBS -j oe
+
+set -euo pipefail
+
+nvidia-smi
+cd "$PBS_O_WORKDIR"
+
+MODEL_SEED="${MODEL_SEED:?MODEL_SEED must be provided with qsub -v MODEL_SEED=<seed>}"
+
+echo "=========================================="
+echo "EASI4 RAW MODEL"
+echo "Model seed: ${MODEL_SEED}"
+echo "Pipeline/trainval/test seeds fixed at 42"
+echo "=========================================="
+
+apptainer exec --nv \
+  --bind "$PBS_O_WORKDIR":/workspace \
+  "$PBS_O_WORKDIR"/ENET_pytorch_2_8_0_202508.sif \
+  python /workspace/ensembles/train_ensemble_easi4.py \
+    --dataset DATA1_DATA2_DATA3_20241110 \
+    --img_type raw \
+    --augmentation standardaug \
+    --base_model efficientnetv2s \
+    --num_fc 3fc \
+    --dropout_type doubledrop \
+    --optimizer_type AdamW \
+    --lr 1e-4 \
+    --lr_scheduler noschedule \
+    --weight_decay 1e-4 \
+    --batch_size 32 \
+    --loss_fn CE \
+    --pipeline_seed 42 \
+    --model_seed "${MODEL_SEED}" \
+    --trainval_seed 42 \
+    --test_seed 42 \
+    --use_amp

@@ -1,0 +1,277 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+#  Usually these files are written by a python script from a template
+#  before PyInstaller builds the exe, so as to inject date/other infos into it.
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
+
+# Translations
+*.mo
+*.pot
+
+# Django stuff:
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Flask stuff:
+instance/
+.webassets-cache
+
+# Scrapy stuff:
+.scrapy
+
+# Sphinx documentation
+docs/_build/
+
+# PyBuilder
+.pybuilder/
+target/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+profile_default/
+ipython_config.py
+
+# pyenv
+#   For a library or package, you might want to ignore these files since the code is
+#   intended to run in multiple environments; otherwise, check them in:
+# .python-version
+
+# pipenv
+#   According to pypa/pipenv#598, it is recommended to include Pipfile.lock in version control.
+#   However, in case of collaboration, if having platform-specific dependencies or dependencies
+#   having no cross-platform support, pipenv may install dependencies that don't work, or not
+#   install all needed dependencies.
+#Pipfile.lock
+
+# poetry
+#   Similar to Pipfile.lock, it is generally recommended to include poetry.lock in version control.
+#   This is especially recommended for binary packages to ensure reproducibility, and is more
+#   commonly ignored for libraries.
+#   https://python-poetry.org/docs/basic-usage/#commit-your-poetrylock-file-to-version-control
+#poetry.lock
+
+# pdm
+#   Similar to Pipfile.lock, it is generally recommended to include pdm.lock in version control.
+#pdm.lock
+#   pdm stores project-wide configurations in .pdm.toml, but it is recommended to not include it
+#   in version control.
+#   https://pdm.fming.dev/#use-with-ide
+.pdm.toml
+
+# PEP 582; used by e.g. github.com/David-OConnor/pyflow and github.com/pdm-project/pdm
+__pypackages__/
+
+# Celery stuff
+celerybeat-schedule
+celerybeat.pid
+
+# SageMath parsed files
+*.sage.py
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# mkdocs documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Cython debug symbols
+cython_debug/
+
+# PyCharm
+#  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
+#  be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
+#  and can be added to the global gitignore or merged into this file.  For a more nuclear
+#  option (not recommended) you can uncomment the following to ignore the entire idea folder.
+#.idea/
+
+# iOS
+.DS_Store
+**/.DS_Store
+
+# result folder
+res/*
+
+# data folder
+data/*
+
+# HPC outputs folder
+HPC_outputs/*
+
+# pbs files
+train_pred.pbs.*
+eval_pred.pbs.*
+manual_crops.pbs.*
+create_mask.pbs.*
+copy_file.pbs.*
+
+# logs files
+train_pred.log
+eval_pred.log
+manual_crops.log
+create_mask.log
+logs/*
+
+# debugs
+debug.*
+
+# saved weights
+weights/*
+
+# trainign plots
+training_plots/*
+
+# other files
+python_scripts/Labelbox_export/rotated_saved_masks/
+python_scripts/Labelbox_export/labelbox_saved_masks/
+
+## Visualise_pred
+visualise_preds.py
+
+# keep the nnUNet folders but nothing inside
+nnUNet_preprocessed/*
+nnUNet_raw/*
+nnUNet_results/*
+nnUNet_backup/*
+nnUNet_ood/*
+
+# do not keep the optuna best config
+optuna_best_config.yaml
+
+# remove about the vision transformer
+configs/experiment/train/pred/raw/DATA2_DATA3_20241110/eczemavit/*
+src/models/components/ECZEMAVIT.py
+
+# Scripts
+scripts/train_pred.pbs
+scripts/train_pred_enssemble_cx3.pbs
+scripts/train_pred_enssemble.pbs
+
+# testing promts
+testing_prompt.txt
+
+# Prediction dir
+predictions/*
+
+# Output from HPC
+train_nnUnet_*.e*
+train_nnUnet_*.o*
+
+# Comparison output folder for masks
+comparison_outputs/*
+
+# code
+copy_img.py
+mask_overlay_comparison.ipynb
+create_dataset.py
+
+# igneore any hpc output files
+*.e[0-9]*
+*.o[0-9]*
+
+# Ignore singularity files
+*.sif
+singularity_cmd.txt
+mask_copy/*
+
+# Local/untracked project folders
+src/
+Images/
+configs/
+python_scripts/
+
+# Old/local HPC scripts
+scripts/check_hpc_queues.py
+scripts/create_mask.pbs
+scripts/eval_pred.pbs
+scripts/manual_crops.pbs
+scripts/train_nnUnet_1fold.pbs
+scripts/train_nnUnet_1fold_cx3.pbs
+scripts/train_nnUnet_5folds.pbs
+scripts/train_optuna_pred.pbs
+scripts/train_pred_enssemble_cx3.pbs
+scripts/train_pred_enssemble_singularity.pbs
+scripts/train_pred_enssemble_singularity_optuna.pbs
+
+
+# Ensemble outputs
+ensembles/plots/
+ensembles/_archive/
+
+# Figures
+Figures/*
+

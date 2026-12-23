@@ -1,0 +1,33 @@
+#PBS -N raw_standardaug_ascorad_1fc_nodrop_AdamW
+#PBS -l walltime=6:00:00
+#PBS -l select=1:ncpus=8:mem=32gb:ngpus=1:gpu_type=L40S
+#PBS -j oe
+
+nvidia-smi
+cd "$PBS_O_WORKDIR"
+
+MODEL_SEED="${MODEL_SEED:?MODEL_SEED must be provided with qsub -v MODEL_SEED=<seed>}"
+
+echo "Seeds => model:${MODEL_SEED}  (pipeline/trainval/test fixed at 42)"
+
+singularity exec --nv \
+  --bind "$PBS_O_WORKDIR":/workspace \
+  "$PBS_O_WORKDIR"/ENET_pytorch_2_8_0_202508.sif \
+  bash -c "cd /workspace && python ensembles/train_ensemble.py \
+    --dataset DATA1_DATA2_DATA3_20241110 \
+    --img_type raw \
+    --augmentation standardaug \
+    --base_model ascorad \
+    --num_fc 1fc \
+    --dropout_type nodrop \
+    --optimizer_type AdamW \
+    --lr 1e-4 \
+    --lr_scheduler noschedule \
+    --weight_decay 1e-4 \
+    --batch_size 32 \
+    --loss_fn CE \
+    --pipeline_seed 42 \
+    --model_seed ${MODEL_SEED} \
+    --trainval_seed 42 \
+    --test_seed 42 \
+    --use_amp"
