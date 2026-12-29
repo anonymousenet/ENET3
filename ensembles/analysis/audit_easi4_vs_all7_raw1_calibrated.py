@@ -38,7 +38,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-DATASET = 'DATA1_DATA2_DATA3_20241110'
+DATASET = 'DATA1_DATAA_DATAB_20241110'
 RAW7 = 'raw_standardaug_efficientnetv2s_3fc_doubledrop_AdamW_lr1em4_noschedule_wd1em4_bs32_CE_ensemble'
 RAW4 = 'raw_standardaug_efficientnetv2s_3fc_doubledrop_AdamW_lr1em4_noschedule_wd1em4_bs32_CE_easi4_ensemble'
 SIGNS4 = ('lic', 'ery', 'exc', 'oed')

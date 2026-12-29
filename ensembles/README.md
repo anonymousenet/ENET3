@@ -13,26 +13,18 @@ The system consists of five main components:
 
 ## Quick Start
 
-### Getting the Data
-
-To begin, follow these steps to copy the resized data to your data folder
-```bash
-python python_scripts/creation/create_database.py
-```
-This script will ask you which dataset do you want. It will ensure that all the data is correctly copied from the group's shared `projects/` DATA_DIR folder to your designated data folder.
-
 ### Metadata Preparation
 If you wish to generate pre-split CSV files instead of generating splits dynamically, run one of the following:
 ```bash
 # Create cross-validation folds for main dataset
-python ensembles/create_metadata_splits.py --dataset DATA2_DATA3_20241110
+python ensembles/create_metadata_splits.py --dataset DATAA_DATAB_20241110
 
 # Create sample dataset and folds for testing
-python ensembles/create_metadata_splits.py --dataset DATA2_DATA3_20241110 --create_sample
+python ensembles/create_metadata_splits.py --dataset DATAA_DATAB_20241110 --create_sample
 
 # Custom configuration
 python ensembles/create_metadata_splits.py \
-    --dataset DATA2_DATA3_20241110 \
+    --dataset DATAA_DATAB_20241110 \
     --create_sample \
     --train_refnos 10 \
     --test_refnos 5 \
@@ -54,7 +46,7 @@ python ensembles/train_ensemble.py \
     --frozen_base freeze \
     --num_fc 2fc \
     --dropout_type drop \
-    --dataset DATA2_DATA3_20241110 \
+    --dataset DATAA_DATAB_20241110 \
     --split_mode dynamic \
     --n_folds 10 \
     --test_split_ratio 0.2 \
@@ -66,7 +58,7 @@ python ensembles/train_ensemble.py \
 # Evaluate a previously trained ensemble
 python ensembles/eval_ensemble.py \
     --experiment_name "raw_ascorad_nofreeze_1fc_doubledrop_ensemble" \
-    --dataset "DATA2_DATA3_20241110"
+    --dataset "DATAA_DATAB_20241110"
 ```
 
 ### Visualisation and Analysis
@@ -81,7 +73,7 @@ jupyter notebook ensembles/compute_metrics.ipynb
 
 | Argument | Default | Description |
 |----------|---------|-------------|
-| `--dataset` | `DATA2_DATA3_20241110` | Dataset to use |
+| `--dataset` | `DATAA_DATAB_20241110` | Dataset to use |
 | `--create_sample` | `False` | Create sample metadata dataset |
 | `--train_refnos` | `15` | Number of training reference numbers for sample |
 | `--test_refnos` | `8` | Number of test reference numbers for sample |
@@ -98,7 +90,7 @@ jupyter notebook ensembles/compute_metrics.ipynb
 | `--frozen_base` | `nofreeze`, `freeze` | `nofreeze` | Whether to freeze base model weights |
 | `--num_fc` | `1fc`, `2fc`, `3fc` | `1fc` | Number of fully connected layers |
 | `--dropout_type` | `doubledrop`, `drop`, `nodrop` | `doubledrop` | Dropout configuration |
-| `--dataset` | | `DATA2_DATA3_20241110` | Dataset to use |
+| `--dataset` | | `DATAA_DATAB_20241110` | Dataset to use |
 | `--split_mode` | `dynamic`, `pre_split` | `dynamic` | Data splitting method |
 | `--n_folds` | | `5` | Number of cross-validation folds (dynamic mode) |
 | `--test_split_ratio` | | `0.25` | Test/calibration split ratio (dynamic mode) |
@@ -109,7 +101,7 @@ jupyter notebook ensembles/compute_metrics.ipynb
 | Argument | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `--experiment_name` | Yes | - | Name of the experiment directory (e.g.,<br>`{img_type}_{base_model}_{frozen_base}_{num_fc}_{dropout_type}_ensemble`) |
-| `--dataset` | No | `DATA2_DATA3_20241110` | Dataset to use for evaluation |
+| `--dataset` | No | `DATAA_DATAB_20241110` | Dataset to use for evaluation |
 
 **Note**: The evaluation script automatically extracts model architecture parameters from the experiment name.
 
@@ -136,10 +128,10 @@ jupyter notebook ensembles/compute_metrics.ipynb
 
 ## Data Requirements
 
-### Initial Setup (after running `python_scripts/creation/create_database.py`)
+### Initial Setup
 ```
 data/
-├── DATA2_DATA3_20241110/
+├── DATAA_DATAB_20241110/
 │   ├── metadata_exc_nnunet.csv     # Base metadata file
 │   ├── train_img/                  # Raw training images
 │   ├── train_img_nnseg/            # nnU-Net segmented training images
@@ -150,7 +142,7 @@ data/
 ### Generated Structure (after running `create_metadata_splits.py`)
 ```
 data/
-├── DATA2_DATA3_20241110/
+├── DATAA_DATAB_20241110/
 │   ├── metadata_exc_nnunet.csv
 │   ├── train_img/
 │   ├── train_img_nnseg/
@@ -166,7 +158,7 @@ data/
 │       ├── metadata_val_fold5.csv
 │       ├── metadata_test.csv
 │       └── metadata_calibrate.csv
-├── DATA2_DATA3_20241110_sample/        # Optional sample dataset
+├── DATAA_DATAB_20241110_sample/        # Optional sample dataset
 │   ├── metadata_exc_nnunet.csv     # Smaller sample metadata
 │   └── metadata_folds/             # Sample fold splits
 │       └── ...

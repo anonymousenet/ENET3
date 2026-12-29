@@ -61,7 +61,7 @@ The preparation script checks all five saved ten-CNN calibration summaries.
 ```bash
 python ensembles/plotting/plot_css_scatter.py \
   --predictions_csv res/train/pred/derived/ENET3_mean5/ENET3_calibrated_mean5seeds_predictions.csv \
-  --metadata_csv data/DATA1_DATA2_DATA3_20241110/metadata_exc_nnunet.csv \
+  --metadata_csv data/DATA1_DATAA_DATAB_20241110/metadata_exc_nnunet.csv \
   --model_name ENET3_Logit10_Calibrated_Mean5Seeds \
   --out_root Figures/Fig-6
 ```
@@ -77,7 +77,7 @@ images, and saves figures under `Figures/Fig-S1/` and aggregate tables under
 
 ```bash
 python ensembles/plotting/plot_data_distributions.py \
-  --metadata_csv data/DATA1_DATA2_DATA3_20241110/metadata_inc_nnunet_with_DoB_gender.csv
+  --metadata_csv data/DATA1_DATAA_DATAB_20241110/metadata_inc_nnunet_with_DoB_gender.csv
 ```
 
 ## Supplementary Figure S2: selected models by skin tone

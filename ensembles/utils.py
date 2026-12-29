@@ -1092,7 +1092,7 @@ def add_patient_key_if_missing(df: pd.DataFrame) -> pd.DataFrame:
     """
     Create a dataset-specific patient identifier if not already present.
 
-    refno alone is not globally unique in the merged DATA1 + DATA3 dataset.
+    refno alone is not globally unique in the merged DATA1 + DATAB dataset.
     Therefore patient-level grouping should use folder||refno when possible.
     """
     df = df.copy()
@@ -1121,7 +1121,7 @@ def stratified_calibration_split_dynamic(test_df, test_split_ratio=0.25, random_
     Important:
     Patient-level grouping uses patient_key when available. For merged datasets,
     patient_key should be folder||refno because refno alone is not globally unique
-    across DATA1 and DATA3.
+    across DATA1 and DATAB.
 
     Args:
         test_df (pd.DataFrame): Test dataframe to split.

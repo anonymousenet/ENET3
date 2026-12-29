@@ -23,7 +23,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 SEEDS = (42, 43, 44, 45, 46)
-DATASET = 'DATA1_DATA2_DATA3_20241110'
+DATASET = 'DATA1_DATAA_DATAB_20241110'
 BRANCHES = {
     'raw': ('efficientnetv2s', '3fc', 'doubledrop'),
     'nnseg': ('ascorad', '1fc', 'drop'),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run original-architecture ENET severity baseline on frozen DATA1+DATA2 splits.
+"""Run original-architecture ENET severity baseline on frozen DATA1+DATAA splits.
 
 This is a SEPARATE experiment runner. No edits to train_ensemble* or utils*.
 It is an adaptation of the older ENET SEVERITY network, not the U-Net
@@ -36,7 +36,7 @@ EASI_COLUMNS = ["lic", "ery", "exc", "oed"]
 def args_parse():
     p = argparse.ArgumentParser(description="Separate older ENET MobileNetV1 ordinal severity baseline")
     p.add_argument("--project-root", type=Path, default=Path.cwd())
-    p.add_argument("--dataset", default="DATA1_DATA2_DATA3_20241110")
+    p.add_argument("--dataset", default="DATA1_DATAA_DATAB_20241110")
     p.add_argument("--metadata-dir", type=Path, default=None,
                    help="Defaults to data/DATASET/metadata_folds_historical (read-only)")
     p.add_argument("--task", choices=["all7", "easi4"], default="all7")

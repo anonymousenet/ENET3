@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-DEFAULT_DATASET = "DATA1_DATA2_DATA3_20241110"
+DEFAULT_DATASET = "DATA1_DATAA_DATAB_20241110"
 FIXED_XLIM = (1.39, 1.84)
 SEEDS = range(42, 47)
 METRIC = "ensemble_easi_rmse"

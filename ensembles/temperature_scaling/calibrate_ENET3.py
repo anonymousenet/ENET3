@@ -29,7 +29,7 @@ import torch
 from ensembles.temperature_scaling import historical_inference as hist
 from ensembles.temperature_scaling import calibrate_5cnn as five
 
-DATASET = 'DATA1_DATA2_DATA3_20241110'
+DATASET = 'DATA1_DATAA_DATAB_20241110'
 
 
 def args_parse():

@@ -19,7 +19,7 @@ from torchvision import transforms
 
 from .runner import FIVE_CONFIGS
 
-DATASET = 'DATA1_DATA2_DATA3_20241110'
+DATASET = 'DATA1_DATAA_DATAB_20241110'
 SIGNS = ('lic', 'dry', 'ery', 'exc', 'exu', 'cra', 'oed')
 CSS_IDX = (0, 2, 3, 6)
 

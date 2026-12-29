@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 from ensembles.plotting.utils import (read_csv_checked, resolve_path as resolve,
                                save_figure, sha256_file)
 
-DEFAULT_METADATA = Path("data/DATA1_DATA2_DATA3_20241110/metadata_inc_nnunet_with_DoB_gender.csv")
+DEFAULT_METADATA = Path("data/DATA1_DATAA_DATAB_20241110/metadata_inc_nnunet_with_DoB_gender.csv")
 FIGURE_DIR = Path("Figures/Fig-S1")
 RESULTS_DIR = Path("res/analysis/fig_s1")
 STEM = "distribution_age_gender_ethnicity"

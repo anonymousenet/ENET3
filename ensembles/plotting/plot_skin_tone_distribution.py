@@ -83,9 +83,9 @@ from ensembles.plotting.utils import (normalize_fitzpatrick_type, read_csv_check
 # Defaults
 # ---------------------------------------------------------------------------
 
-DEFAULT_METADATA_ALL = "data/DATA1_DATA2_DATA3_20241110/metadata_all.csv"
+DEFAULT_METADATA_ALL = "data/DATA1_DATAA_DATAB_20241110/metadata_all.csv"
 DEFAULT_METADATA_EXC_NNUNET = (
-    "data/DATA1_DATA2_DATA3_20241110/metadata_exc_nnunet.csv"
+    "data/DATA1_DATAA_DATAB_20241110/metadata_exc_nnunet.csv"
 )
 DEFAULT_OUT_DIR = "Figures/Fig-1"
 
@@ -163,7 +163,7 @@ def choose_image_identity_columns(
     """
     Choose a safe image identity shared by both metadata files.
 
-    Prefer folder + filename for the merged DATA1/DATA3 dataset.
+    Prefer folder + filename for the merged DATA1/DATAB dataset.
     """
     if all(
         col in metadata_all.columns and col in metadata_exc.columns

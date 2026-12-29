@@ -14,7 +14,7 @@ singularity exec --nv \
   --bind "$PBS_O_WORKDIR":/workspace \
   "$PBS_O_WORKDIR"/ENET_pytorch_2_8_0_202508.sif \
   bash -c "cd /workspace && python ensembles/train_ensemble.py \
-    --dataset DATA1_DATA2_DATA3_20241110 \
+    --dataset DATA1_DATAA_DATAB_20241110 \
     --img_type raw \
     --augmentation standardaug \
     --base_model ascorad \

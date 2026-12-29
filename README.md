@@ -51,36 +51,34 @@
 
 ---
 
-# Setting up the Framework
-
-## Step 1: Installing the Virtual Environment
+# Installing the Virtual Environment
 
 You can install the environment either on an **HPC cluster** or a **local workstation**.
 
 - **For a local workstation**, ensure you have **Miniconda** installed.
 - **For HPC**, consult your institution's HPC documentation for setup instructions.
 
-### Installation Steps
+## Installation Steps
 
 - If you are using an **HPC cluster**, follow all steps from **Step 1**.
 - If you are using a **local machine** or **workstation**, start from **Step 3**.
 
-#### Step 1: Enable Conda on HPC
+### Step 1: Enable Conda on HPC
 ```bash
 module load anaconda3   # use the appropriate module name for your HPC system
 ```
 
-#### Step 2: Install Anaconda (if not already installed)
+### Step 2: Install Anaconda (if not already installed)
 ```bash
 anaconda-setup
 ```
 
-#### Step 3: Create the Conda Environment
+### Step 3: Create the Conda Environment
 ```bash
 conda env create -f environment.yml
 ```
 
-#### Step 4: Activate the Conda Environment
+### Step 4: Activate the Conda Environment
 For HPC:
 ```bash
 source activate ENV_NAME
@@ -90,39 +88,6 @@ For a local workstation:
 ```bash
 conda activate ENV_NAME
 ```
-
----
-
-## Step 2: WandB (Weights & Biases) Registration
-
-`wandb` is used for logging metrics, model weights, and tracking experiments in **PyTorch Lightning**. To set it up:
-
-1. **Create an account:** Sign up for a free account at [Weights & Biases](https://wandb.ai/site) and log in.
-2. **Install WandB in your Conda environment:**
-   ```bash
-   pip install wandb
-   ```
-3. **Log in to WandB:**
-   ```bash
-   wandb login
-   ```
-4. **Provide your API key when prompted.** You can find it on the [Authorize page](https://wandb.ai/authorize).
-
-> ✅ **Note:** The WandB login step only needs to be performed **once**. After logging in, WandB will work seamlessly whenever you use this Conda environment.
-
----
-
-## Step 3: Getting the Data
-
-To begin, follow these steps to copy the data to your data folder:
-```bash
-python python_scripts/creation/create_database.py
-```
-This script will prompt you to select a dataset and ensure all data is correctly copied to your designated data folder.
-
-If you want to train the segmentation network, you can also obtain the segmentation data here.
-
-Once these 3 steps are complete, you are ready to go!
 
 ---
 
@@ -235,10 +200,8 @@ Results are saved to `nnUNet_results/{dataset}/summary.csv`.
 
 ### 1. Train / Evaluate
 
-1. Write or modify the Lightning module/model
-2. Write or modify the Lightning datamodule
-3. Write or modify an experiment config `.yaml` in [configs/experiment](configs/experiment)
-4. Write or modify a `.pbs` script in [scripts](scripts) with the chosen experiment config:
+1. Write or modify an experiment config `.yaml` in [configs/experiment](configs/experiment)
+2. Write or modify a `.pbs` script in [scripts](scripts) with the chosen experiment config:
 
    Example PBS script for training:
    ```bash
@@ -254,7 +217,7 @@ Results are saved to `nnUNet_results/{dataset}/summary.csv`.
    python src/train_pred.py experiment=train/pred/{type_of_img}/{dataset}/{model}/{experiment_name}.yaml
    ```
 
-5. Submit or run the script:
+3. Submit or run the script:
 
    On HPC:
    ```bash

@@ -206,7 +206,7 @@ def plot_figure(out: Path, metrics: dict[str, float], ci: dict,
     legend = [Line2D([], [], marker='o', color='none', markerfacecolor=blue,
                      markeredgecolor='white', markersize=9, label='DATA1-only training'),
               Line2D([], [], marker='o', color='none', markerfacecolor=orange,
-                     markeredgecolor='white', markersize=9, label='DATA1 + DATA2 + DATA3 training')]
+                     markeredgecolor='white', markersize=9, label='DATA1 + DATAA + DATAB training')]
     fig.legend(handles=legend, loc='outside upper center', ncol=2, frameon=False,
                bbox_to_anchor=(.52, 1.09))
 
@@ -389,7 +389,7 @@ def main():
                    help='Folder containing DATA1_ONLY/COMBINED individual legacy prediction CSVs')
     p.add_argument('--ec3-DATA1-dir',type=Path,default=None, help='Folder containing DATA1-trained EC3 test_predictions.csv')
     p.add_argument('--ec3-combined-dir',type=Path,default=None, help='Folder containing combined-trained EC3 test_predictions.csv')
-    p.add_argument('--metadata',type=Path,default=Path('data/DATA1_DATA2_DATA3_20241110/metadata_folds_historical/metadata_test.csv'))
+    p.add_argument('--metadata',type=Path,default=Path('data/DATA1_DATAA_DATAB_20241110/metadata_folds_historical/metadata_test.csv'))
     p.add_argument('--output-root',type=Path,default=Path('res/ablation_2x2/final_analysis'))
     p.add_argument('--bootstrap',type=int,default=10000)
     p.add_argument('--seed',type=int,default=20261019)

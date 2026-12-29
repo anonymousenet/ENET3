@@ -45,8 +45,8 @@ def parse_args():
     parser.add_argument(
         '--dataset',
         type=str,
-        default='DATA1_DATA2_DATA3_20241110',
-        help='Dataset to use for evaluation (default: DATA1_DATA2_DATA3_20241110)'
+        default='DATA1_DATAA_DATAB_20241110',
+        help='Dataset to use for evaluation (default: DATA1_DATAA_DATAB_20241110)'
     )
 
     parser.add_argument(
@@ -80,7 +80,7 @@ def get_data_paths(data_working_dir, dataset, img_type):
     paths = {
         'test_images': os.path.join(
             data_working_dir,
-            f'data/DATA2_DATA3_20241110/{test_suffix}'
+            f'data/DATAA_DATAB_20241110/{test_suffix}'
         ),
         'metadata_folds_dir': os.path.join(
             data_working_dir,

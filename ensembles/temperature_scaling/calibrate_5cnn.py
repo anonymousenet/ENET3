@@ -21,7 +21,7 @@ import torch
 import torch.nn.functional as F
 from ensembles.temperature_scaling import historical_inference as hist
 
-DATASET = 'DATA1_DATA2_DATA3_20241110'
+DATASET = 'DATA1_DATAA_DATAB_20241110'
 
 def args_parse():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

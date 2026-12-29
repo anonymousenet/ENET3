@@ -19,7 +19,7 @@ DEFAULTS = {
     "weight_decay": 1e-4,
     "batch_size": 32,
     "loss_fn": "CE",
-    "dataset": "DATA1_DATA2_DATA3_20241110",
+    "dataset": "DATA1_DATAA_DATAB_20241110",
 }
 
 DEFAULT_SEEDS = [42, 43, 44, 45, 46]

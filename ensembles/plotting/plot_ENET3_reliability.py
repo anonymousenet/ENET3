@@ -48,7 +48,7 @@ from ensembles.plotting.utils import (compare_arrays as compare, parse_logits as
                                require_columns as require_cols, resolve_path as resolve,
                                rmse, save_figure, softmax)
 
-DATASET = "DATA1_DATA2_DATA3_20241110"
+DATASET = "DATA1_DATAA_DATAB_20241110"
 SIGNS = ("lic", "dry", "ery", "exc", "exu", "cra", "oed")
 EASI_IDX = (0, 2, 3, 6)
 PLOT_SIGNS = (("ery", "Erythema"), ("exc", "Excoriation"),

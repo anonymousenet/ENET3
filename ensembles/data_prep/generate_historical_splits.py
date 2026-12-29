@@ -1,29 +1,40 @@
 #!/usr/bin/env python3
 """
-Generate and freeze the canonical historical-preserved ENET data splits.
+Generate and validate the reference ENET data splits.
 
 PURPOSE
 -------
-This script is the standalone source of truth for the corrected historical
-DATA1 + DATA2/DATA3 split used by ENET.
+This script implements the fixed split protocol used for the reported
+experiments. It preserves the reference image assignment while using
+folder||refno for patient counts and patient-level leakage audits.
 
-It reproduces the ORIGINAL image assignment:
-    - train/validation folds are assigned using historical raw `refno`
-    - calibration/test are first reproduced on the original 1222 eligible
-      held-out images using historical raw `refno` and seed 42
-    - the 3 images whose Fitzpatrick values were historically missing are then
-      restored WITHOUT reshuffling the old calibration/test split
+The source metadata update is complete. To preserve the reference assignment,
+calibration/test splitting is performed on the reference 1222-image pool using
+raw numeric refno, EASI-bin stratification, and seed 42. Three additional
+eligible images are then assigned to their refno group's existing partition;
+the reference pool is not reshuffled.
 
-Correct real-patient identity is ALWAYS:
-    patient_key = folder || refno
+The resulting fixed split contains 352 calibration images and 873 final-test
+images. Generation includes checks of partition sizes, image uniqueness,
+patient overlap, and the additional-image assignments.
 
-So:
-    - raw `refno` is used only to reproduce historical assignment
-    - `folder||refno` is used for real-patient counting and leakage audits
+IDENTIFIERS
+-----------
+Split assignment:
+    raw numeric refno
+
+Patient counts and patient-level leakage audits:
+    patient_key = folder||refno
+
+Train/validation folds use the reference shuffled-group algorithm with
+raw numeric refno and seed 42.
 
 DEFAULT OUTPUT
 --------------
-data/DATA1_DATA2_DATA3_20241110/metadata_folds_historical/
+data/DATA1_DATAA_DATAB_20241110/metadata_folds_historical/
+
+The directory name is retained for compatibility; it contains the fixed
+reference split CSVs and their audit files.
 
 Files written:
     metadata_train_fold1.csv ... metadata_train_fold5.csv
@@ -39,18 +50,25 @@ Files written:
     split_manifest.json
     README_SPLITS.txt
 
+The audit filename restored_fitzpatrick_images.csv is retained for
+compatibility; it records the three additional eligible image assignments.
+
 RUN
 ---
-From the ENET-Pytorch-25-v3 project root:
+If this script is stored in scripts/, run from the project root:
 
-    python scripts/generate_historical_corrected_splits.py
+    python scripts/generate_historical_splits.py
 
-or, if you place this file somewhere else:
+If this script is stored in the project root:
 
-    python generate_historical_corrected_splits.py --project_root /path/to/ENET-Pytorch-25-v3
+    python generate_historical_splits.py
 
-The script exits with an error BEFORE writing final outputs if any required
-verification fails.
+To specify a different project root:
+
+    python scripts/generate_historical_splits.py --project_root /path/to/project
+
+Generated splits and patient-assignment tables are validated before outputs
+are written. Saved split CSVs are then re-read for a final disk check.
 """
 
 from __future__ import annotations
@@ -71,17 +89,18 @@ import pandas as pd
 
 
 # =============================================================================
-# CONSTANTS: canonical historical reconstruction
+# CONSTANTS: fixed reference split protocol
 # =============================================================================
 
-DEFAULT_DATASET = "DATA1_DATA2_DATA3_20241110"
+DEFAULT_DATASET = "DATA1_DATAA_DATAB_20241110"
 DEFAULT_N_FOLDS = 5
 DEFAULT_TEST_SPLIT_RATIO = 0.25
 DEFAULT_TRAINVAL_SEED = 42
 DEFAULT_TEST_SEED = 42
 
-# These 3 images are now eligible because Fitzpatrick values were restored.
-# Historically, they were absent from the calibration/test splitting pool.
+# Additional eligible images following the completed metadata update.
+# These are excluded only while reconstructing the reference split, then
+# assigned to their existing refno-group partitions without reshuffling.
 RESTORED_IMAGES_EXPECTED = {
     ("DATA1", "02109_wk04_2.jpg"): {
         "refno": 2109,
@@ -141,7 +160,7 @@ EXPECTED_HISTORICAL_EASI_BIN_COUNTS = {
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Generate, verify, and save the canonical historical-preserved "
+            "Generate, validate, and save the fixed reference "
             "ENET train/val/calibration/test splits."
         )
     )
@@ -150,7 +169,7 @@ def parse_args() -> argparse.Namespace:
         "--project_root",
         type=str,
         default=os.getcwd(),
-        help="ENET-Pytorch-25-v3 project root (default: current directory).",
+        help="Project root (default: current directory).",
     )
 
     parser.add_argument(
@@ -184,7 +203,7 @@ def parse_args() -> argparse.Namespace:
         "--overwrite",
         action="store_true",
         help=(
-            "Overwrite an existing canonical output directory. "
+            "Overwrite an existing reference output directory. "
             "Without this flag, an existing non-empty directory causes the "
             "script to stop rather than silently replace it."
         ),
@@ -213,7 +232,7 @@ def add_patient_key(df: pd.DataFrame) -> pd.DataFrame:
     """
     Correct REAL-patient identity.
 
-    DATA1 and DATA3 reuse numeric refno values independently, so refno alone
+    DATA1 and DATAB reuse numeric refno values independently, so refno alone
     is not globally unique in the merged dataset.
     """
     df = df.copy()
@@ -264,12 +283,10 @@ def assert_no_duplicate_images(df: pd.DataFrame, name: str) -> None:
 
 def split_list_historical(a: list[pd.DataFrame], n: int, seed: int) -> list[list[pd.DataFrame]]:
     """
-    Exact historical fold helper.
+    Apply the reference shuffled-group fold assignment.
 
-    IMPORTANT:
-    - Python random is used.
-    - the input list order comes from pandas groupby(refno)
-    - raw numeric refno is NEVER cast to string before grouping
+    Python random controls shuffling. Input group order comes from pandas
+    groupby(refno); retain raw numeric refno for reference group ordering.
     """
     random.seed(seed)
     random.shuffle(a)
@@ -283,7 +300,7 @@ def split_list_historical(a: list[pd.DataFrame], n: int, seed: int) -> list[list
 
 
 # =============================================================================
-# EXACT HISTORICAL CALIBRATION/TEST SPLITTER
+# REFERENCE CALIBRATION/TEST SPLITTER
 # =============================================================================
 
 def stratified_calibration_split_historical(
@@ -292,11 +309,10 @@ def stratified_calibration_split_historical(
     random_seed: int = DEFAULT_TEST_SEED,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, int]]:
     """
-    Reproduce the historical ENET calibration/test assignment.
+    Apply the reference ENET calibration/test assignment.
 
-    Historical grouping is raw numeric `refno`.
-    The EASI_truth value used for each refno group is the first value returned
-    by pandas groupby(...).agg({"EASI_truth": "first"}).
+    Group by raw numeric refno. Each group's EASI_truth is obtained using
+    pandas groupby(...).agg({"EASI_truth": "first"}).
 
     Returns
     -------
@@ -313,7 +329,7 @@ def stratified_calibration_split_historical(
             "EASI_truth is required for exact historical stratified splitting."
         )
 
-    # Historical assignment used raw refno.
+    # Reference split assignment uses raw numeric refno.
     patient_col = "refno"
 
     patient_groups = (
@@ -339,7 +355,7 @@ def stratified_calibration_split_historical(
         for bin_name in bin_labels
     }
 
-    print("\nHistorical 1222-image held-out EASI distribution:")
+    print("\nReference 1222-image held-out EASI distribution:")
     for bin_name in bin_labels:
         count = easi_bin_counts[bin_name]
         pct = 100.0 * count / len(patient_groups)
@@ -348,7 +364,7 @@ def stratified_calibration_split_historical(
     calibrate_refnos: list = []
     test_refnos: list = []
 
-    print("\nHistorical stratified assignment:")
+    print("\nReference stratified assignment:")
     for bin_name in bin_labels:
         bin_refnos = patient_groups[
             patient_groups["easi_bin"] == bin_name
@@ -398,7 +414,7 @@ def stratified_calibration_split_historical(
 
 def generate_splits(metadata_path: Path) -> tuple[dict[str, pd.DataFrame], dict]:
     print("=" * 92)
-    print("GENERATING CANONICAL HISTORICAL-PRESERVED SPLITS")
+    print("GENERATING FIXED REFERENCE SPLITS")
     print("=" * 92)
     print(f"Source metadata: {metadata_path}")
 
@@ -424,12 +440,12 @@ def generate_splits(metadata_path: Path) -> tuple[dict[str, pd.DataFrame], dict]
             f"Metadata is missing required columns: {sorted(missing_columns)}"
         )
 
-    # Critical for exact historical ordering:
-    # pandas groupby sorted numeric refnos historically. If refno is loaded as
+    # Required for reference group ordering:
+    # The reference algorithm groups sorted numeric refnos. If refno is loaded as
     # strings, ordering changes and seed 42 does NOT reproduce the same folds.
     if not pd.api.types.is_numeric_dtype(df["refno"]):
         raise TypeError(
-            "refno is not numeric. Exact historical reproduction requires "
+            "refno is not numeric. Reference split reconstruction requires "
             "raw numeric refno ordering; do not cast refno to string."
         )
 
@@ -491,7 +507,7 @@ def generate_splits(metadata_path: Path) -> tuple[dict[str, pd.DataFrame], dict]
 
     if train_df["refno"].nunique() != EXPECTED_TRAIN_REFNO_GROUPS:
         raise AssertionError(
-            f"Expected {EXPECTED_TRAIN_REFNO_GROUPS} historical train refno groups, "
+            f"Expected {EXPECTED_TRAIN_REFNO_GROUPS} reference train refno groups, "
             f"found {train_df['refno'].nunique()}."
         )
 
@@ -508,7 +524,7 @@ def generate_splits(metadata_path: Path) -> tuple[dict[str, pd.DataFrame], dict]
         )
 
     # -------------------------------------------------------------------------
-    # Identify the 3 Fitzpatrick-restored images robustly by folder+filename.
+    # Identify additional eligible images by folder+filename.
     # -------------------------------------------------------------------------
 
     restored_mask = pd.Series(False, index=heldout_df.index)
@@ -523,7 +539,7 @@ def generate_splits(metadata_path: Path) -> tuple[dict[str, pd.DataFrame], dict]
 
         if n_match != 1:
             raise AssertionError(
-                f"Expected exactly one restored image {folder}/{filename}; "
+                f"Expected exactly one additional eligible image {folder}/{filename}; "
                 f"found {n_match}."
             )
 
@@ -541,25 +557,25 @@ def generate_splits(metadata_path: Path) -> tuple[dict[str, pd.DataFrame], dict]
     historical_heldout_df = heldout_df[~restored_mask].copy()
 
     print(
-        f"\nHistorical eligible held-out pool: "
+        f"\nReference held-out pool: "
         f"{len(historical_heldout_df)} images"
     )
-    print(f"Restored Fitzpatrick images: {len(restored_df)}")
+    print(f"Additional eligible images: {len(restored_df)}")
 
     if len(historical_heldout_df) != EXPECTED_HISTORICAL_HELDOUT_IMAGES:
         raise AssertionError(
-            f"Expected {EXPECTED_HISTORICAL_HELDOUT_IMAGES} historical "
+            f"Expected {EXPECTED_HISTORICAL_HELDOUT_IMAGES} reference "
             f"held-out images, found {len(historical_heldout_df)}."
         )
 
     if len(restored_df) != EXPECTED_RESTORED_IMAGES:
         raise AssertionError(
-            f"Expected {EXPECTED_RESTORED_IMAGES} restored images, "
+            f"Expected {EXPECTED_RESTORED_IMAGES} additional eligible images, "
             f"found {len(restored_df)}."
         )
 
     # -------------------------------------------------------------------------
-    # Historical calibration/test split on ORIGINAL 1222 images.
+    # Apply the reference calibration/test split to the 1222-image pool.
     # -------------------------------------------------------------------------
 
     historical_test_df, historical_calibrate_df, historical_bin_counts = (
@@ -572,31 +588,31 @@ def generate_splits(metadata_path: Path) -> tuple[dict[str, pd.DataFrame], dict]
 
     if historical_bin_counts != EXPECTED_HISTORICAL_EASI_BIN_COUNTS:
         raise AssertionError(
-            "Historical EASI-bin counts do not match the verified split.\n"
+            "EASI-bin counts do not match the reference protocol expectations.\n"
             f"Expected: {EXPECTED_HISTORICAL_EASI_BIN_COUNTS}\n"
             f"Found:    {historical_bin_counts}"
         )
 
     if len(historical_calibrate_df) != EXPECTED_HISTORICAL_CAL_IMAGES:
         raise AssertionError(
-            f"Expected historical calibration = {EXPECTED_HISTORICAL_CAL_IMAGES} "
+            f"Expected reference-pool calibration = {EXPECTED_HISTORICAL_CAL_IMAGES} "
             f"images, found {len(historical_calibrate_df)}."
         )
 
     if len(historical_test_df) != EXPECTED_HISTORICAL_TEST_IMAGES:
         raise AssertionError(
-            f"Expected historical test = {EXPECTED_HISTORICAL_TEST_IMAGES} "
+            f"Expected reference-pool test = {EXPECTED_HISTORICAL_TEST_IMAGES} "
             f"images, found {len(historical_test_df)}."
         )
 
     print(
-        f"\nHistorical split reproduced: "
+        f"\nReference-pool split generated: "
         f"{len(historical_calibrate_df)} calibration / "
         f"{len(historical_test_df)} test images"
     )
 
     # -------------------------------------------------------------------------
-    # Restore the 3 images WITHOUT reshuffling the original 1222.
+    # Include additional images without changing the reference assignment.
     # -------------------------------------------------------------------------
 
     historical_cal_refnos = set(historical_calibrate_df["refno"])
@@ -620,8 +636,8 @@ def generate_splits(metadata_path: Path) -> tuple[dict[str, pd.DataFrame], dict]
 
         if in_cal == in_test:
             raise AssertionError(
-                f"Restored image {folder}/{filename} refno={refno} could not be "
-                "uniquely assigned from the historical partition."
+                f"Additional eligible image {folder}/{filename} refno={refno} could not be "
+                "uniquely assigned from the reference partition."
             )
 
         partition = "calibrate" if in_cal else "test"
@@ -629,7 +645,7 @@ def generate_splits(metadata_path: Path) -> tuple[dict[str, pd.DataFrame], dict]
         if partition != info["expected_partition"]:
             raise AssertionError(
                 f"{folder}/{filename}: expected {info['expected_partition']}, "
-                f"but historical refno assignment gives {partition}."
+                f"but reference refno assignment gives {partition}."
             )
 
         if partition == "calibrate":
@@ -669,13 +685,13 @@ def generate_splits(metadata_path: Path) -> tuple[dict[str, pd.DataFrame], dict]
     )
 
     print(
-        f"Corrected historical-preserved split: "
+        f"Fixed reference split: "
         f"{len(calibrate_df)} calibration / "
         f"{len(final_test_df)} test images"
     )
 
     # -------------------------------------------------------------------------
-    # Exact historical 5-fold train/validation assignment.
+    # Reference 5-fold train/validation assignment.
     # -------------------------------------------------------------------------
 
     # IMPORTANT: do not cast refno to string.
@@ -917,7 +933,7 @@ def verify_splits(
     )
 
     # -------------------------------------------------------------------------
-    # Restored image assignments
+    # Additional-image assignments
     # -------------------------------------------------------------------------
 
     cal_keys = set(
@@ -949,7 +965,7 @@ def verify_splits(
             f"actual={actual_partition}, expected={expected_partition}",
         )
 
-    # Historical stage sizes.
+    # Reference pool partition sizes before including additional images.
     record(
         "historical_calibration_size_before_restoration",
         generation_info["historical_calibration_images"]
@@ -1000,11 +1016,10 @@ def make_trainval_patient_assignments(
     split_data: dict[str, pd.DataFrame],
 ) -> pd.DataFrame:
     """
-    One row per REAL development patient, with the fold in which that patient
-    appears in validation.
+    Record each development patient's validation-fold assignment.
 
-    A real patient can share a historical raw refno with an unrelated patient
-    from the other source dataset; this table keeps both identities visible.
+    Patient identity uses folder||refno. Unrelated patients in different
+    source datasets may share a raw refno; retain both identifiers for auditing.
     """
     rows = []
 
@@ -1117,7 +1132,7 @@ def prepare_output_dir(output_dir: Path, overwrite: bool) -> None:
                 f"\nOutput directory already exists and is not empty:\n"
                 f"  {output_dir}\n\n"
                 "Use --overwrite if you intentionally want to replace the "
-                "canonical generated files."
+                "generated reference files."
             )
 
         if overwrite:
@@ -1139,18 +1154,25 @@ def save_all(
     trainval_patients_df: pd.DataFrame,
     heldout_patients_df: pd.DataFrame,
     metadata_path: Path,
+    project_root: Path,
     output_dir: Path,
     overwrite: bool,
 ) -> None:
-    prepare_output_dir(output_dir, overwrite=overwrite)
+    try:
+        source_metadata_path = metadata_path.resolve().relative_to(
+            project_root.resolve()
+        ).as_posix()
+    except ValueError:
+        source_metadata_path = metadata_path.name
 
+    prepare_output_dir(output_dir, overwrite=overwrite)
     print("\n" + "=" * 92)
-    print("SAVING CANONICAL SPLITS AND AUDIT FILES")
+    print("SAVING REFERENCE SPLITS AND AUDIT FILES")
     print("=" * 92)
     print(f"Output directory: {output_dir}")
 
     # -------------------------------------------------------------------------
-    # Canonical image-level split CSVs
+    # Fixed image-level split CSVs
     # -------------------------------------------------------------------------
 
     saved_files = {}
@@ -1208,12 +1230,12 @@ def save_all(
         "schema_version": 1,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "purpose": (
-            "Canonical corrected historical-preserved ENET split. "
-            "Historical image assignments are reproduced using raw refno; "
-            "real-patient counting/auditing uses folder||refno."
+            "Fixed reference ENET split. "
+            "Split assignment uses raw numeric refno; "
+            "patient counts and patient-level audits use folder||refno."
         ),
         "source_metadata": {
-            "path": str(metadata_path.resolve()),
+            "path": source_metadata_path,
             "sha256": sha256_file(metadata_path),
             "n_images": EXPECTED_SOURCE_IMAGES,
             "n_real_patients_folder_refno": EXPECTED_SOURCE_REAL_PATIENTS,
@@ -1250,98 +1272,118 @@ def save_all(
     # Human-readable README
     # -------------------------------------------------------------------------
 
-    readme = f"""CANONICAL ENET HISTORICAL-CORRECTED SPLITS
-================================================
+    readme = f"""REFERENCE ENET DATA SPLITS
+==========================
 
 Source metadata
 ---------------
-{metadata_path.resolve()}
+{metadata_path.name}
 
 Purpose
 -------
-These files preserve the historical ENET image assignments while
-correcting real-patient identity and restoring three images whose Fitzpatrick
-values were historically missing.
+These files implement the fixed split protocol used for the reported
+experiments. They preserve the reference image assignment while using
+folder||refno for patient counts and patient-level leakage audits.
 
-Historical assignment identity
-------------------------------
+The source metadata update is complete. To preserve the reference assignment,
+calibration/test splitting uses the reference 1222-image pool first. Three
+additional eligible images are then assigned to their refno group's existing
+partition without reshuffling the reference pool.
+
+Split assignment identifier
+---------------------------
 raw numeric refno
 
-This is used ONLY to reproduce the original train/validation and
-calibration/test assignment.
+Train/validation folds use the reference shuffled-group algorithm with
+seed {DEFAULT_TRAINVAL_SEED}.
 
-Correct real-patient identity
------------------------------
+Calibration/test assignment uses EASI-bin stratification with
+seed {DEFAULT_TEST_SEED} on the reference pool.
+
+Patient identifier
+------------------
 folder||refno
 
-Use this identity for:
+Use this identifier for:
 - patient counts
-- leakage checks
+- patient-level leakage checks
 - reporting patient numbers
-- all future patient-level analyses
+- patient-level analyses
 
-Final canonical split
+Fixed reference split
 ---------------------
 Development pool:
   {EXPECTED_TRAIN_IMAGES} images
-  {EXPECTED_TRAIN_REAL_PATIENTS} real patients
+  {EXPECTED_TRAIN_REAL_PATIENTS} patients
 
 Calibration:
   {EXPECTED_COUNTS["calibrate"][0]} images
-  {EXPECTED_COUNTS["calibrate"][1]} real patients
+  {EXPECTED_COUNTS["calibrate"][1]} patients
 
 Final test:
   {EXPECTED_COUNTS["test"][0]} images
-  {EXPECTED_COUNTS["test"][1]} real patients
+  {EXPECTED_COUNTS["test"][1]} patients
 
-Restored Fitzpatrick images
----------------------------
-DATA1 / 02109_wk04_2.jpg -> test
-DATA1 / 03052_wk04.jpg   -> calibration
-DATA1 / 05048_wk00.jpg   -> test
+All patient counts use folder||refno.
 
-Important
----------
-The old 1222-image held-out pool is split FIRST using the exact historical
-seed-42 raw-refno stratified algorithm:
-  351 calibration images
-  871 test images
+Reference pool and additional images
+------------------------------------
+Reference held-out pool:
+  {EXPECTED_HISTORICAL_HELDOUT_IMAGES} images
 
-Only then are the 3 newly eligible Fitzpatrick images added back to the
-partition containing their historical raw-refno group:
-  +1 calibration
-  +2 test
+Reference assignment before adding the additional eligible images:
+  {EXPECTED_HISTORICAL_CAL_IMAGES} calibration images
+  {EXPECTED_HISTORICAL_TEST_IMAGES} test images
 
-Final:
-  352 calibration images
-  873 test images
+Additional eligible images:
+  {EXPECTED_RESTORED_IMAGES} images
+  1 assigned to calibration
+  2 assigned to final test
 
-Files useful for collaborators
-------------------------------
+Each additional image is assigned to its refno group's existing partition.
+The reference pool is not reshuffled.
+
+Image-level assignments are recorded in restored_fitzpatrick_images.csv.
+This audit filename is retained for compatibility.
+
+Split and audit files
+---------------------
 metadata_calibrate.csv
-    Canonical calibration metadata. This is the file to share when someone
-    needs the calibration-set image distribution (e.g. USER1).
+    Fixed calibration-set metadata.
 
 metadata_test.csv
-    Canonical final-test metadata.
+    Fixed final-test metadata.
+
+metadata_train_fold1.csv ... metadata_train_fold5.csv
+    Training metadata for each cross-validation fold.
+
+metadata_val_fold1.csv ... metadata_val_fold5.csv
+    Validation metadata for each cross-validation fold.
+
+patient_assignments_trainval.csv
+    Patient-level validation-fold assignments using folder||refno.
 
 patient_assignments_heldout.csv
-    Patient-level calibration/test assignment using the correct
-    folder||refno identity.
+    Patient-level calibration/test assignments using folder||refno.
+
+restored_fitzpatrick_images.csv
+    Assignment records for the three additional eligible images.
 
 split_summary.csv
-    Image counts, correct real-patient counts, and historical refno-group
+    Image counts, patient counts using folder||refno, and raw-refno group
     counts for every partition.
 
 split_checks.csv
-    Verification results. Every row should have passed=True.
+    Pre-save verification results. Every row must have passed=True.
 
 split_manifest.json
-    Reproducibility metadata and SHA256 hashes of the canonical split CSVs.
+    Reproducibility metadata and SHA256 hashes of the split CSVs.
 
 Verification status
 -------------------
-ALL CHECKS PASSED at generation time.
+All pre-save split checks passed before these files were written.
+The script subsequently re-reads the split CSVs for a final disk check;
+its result is reported in the execution log.
 """
 
     (output_dir / "README_SPLITS.txt").write_text(readme, encoding="utf-8")
@@ -1440,7 +1482,7 @@ def main() -> None:
 
     if dataset != DEFAULT_DATASET:
         raise ValueError(
-            f"This canonical reconstruction script is intentionally locked to "
+            f"This reference split generator is intentionally restricted to "
             f"{DEFAULT_DATASET!r}. Received {dataset!r}."
         )
 
@@ -1470,7 +1512,7 @@ def main() -> None:
     # Generate entirely in memory first.
     split_data, generation_info = generate_splits(metadata_path)
 
-    # Verify BEFORE touching the canonical output directory.
+    # Validate before modifying the reference output directory.
     checks_df, summary_df = verify_splits(
         split_data,
         generation_info,
@@ -1488,6 +1530,7 @@ def main() -> None:
         trainval_patients_df=trainval_patients_df,
         heldout_patients_df=heldout_patients_df,
         metadata_path=metadata_path,
+        project_root=project_root,
         output_dir=output_dir,
         overwrite=args.overwrite,
     )
@@ -1498,12 +1541,12 @@ def main() -> None:
     print("\n" + "=" * 92)
     print("FINAL RESULT: PASS ")
     print("=" * 92)
-    print("Canonical historical-corrected split generated, verified, and saved.")
+    print("Reference split files generated, validated, and saved.")
     print()
-    print("For USER1 / calibration-set analyses, use:")
+    print("For calibration-set analyses, use:")
     print(f"  {output_dir / 'metadata_calibrate.csv'}")
     print()
-    print("Canonical test metadata:")
+    print("Fixed final-test metadata:")
     print(f"  {output_dir / 'metadata_test.csv'}")
     print()
     print("Audit/reproducibility files are in the same directory.")

@@ -59,7 +59,7 @@ def main():
     p.add_argument("--input-root", type=Path,
                    default=Path("res/train/pred/calibration/ENET3_10cnn"))
     p.add_argument("--test-metadata", type=Path,
-                   default=Path("data/DATA1_DATA2_DATA3_20241110/metadata_folds/metadata_test.csv"))
+                   default=Path("data/DATA1_DATAA_DATAB_20241110/metadata_folds/metadata_test.csv"))
     p.add_argument("--output-csv", type=Path,
                    default=Path("res/train/pred/derived/ENET3_mean5/ENET3_calibrated_mean5seeds_predictions.csv"))
     p.add_argument("--overwrite", action="store_true", help="Explicitly replace the prepared CSV")

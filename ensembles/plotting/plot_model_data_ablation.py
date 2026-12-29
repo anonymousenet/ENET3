@@ -121,7 +121,7 @@ def load_full_predictions(run_dir: Path):
         raise ValueError('Expected 873 distinct frozen test images')
     df['folder'] = df.folder.str.strip().str.casefold()
     counts = df.folder.value_counts().to_dict()
-    if counts != {'DATA1': 152, 'DATA2': 226, 'DATA3': 495}:
+    if counts != {'DATA1': 152, 'DATAA': 226, 'DATAB': 495}:
         raise ValueError(f'Unexpected test cohorts: {counts}')
     if df['refno'].isna().any() or df['refno'].str.strip().eq('').any():
         raise ValueError('Missing refno')

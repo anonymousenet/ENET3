@@ -45,22 +45,16 @@ def get_system_type():
     hostname = socket.gethostname()
     print(f"Detected hostname: {hostname}")
 
-    # if "WORKSTATION" in hostname:  # Workstation
-    #     print("Running on workstation - using /home/<user>/data/ path")
-    #     return f'/home/{getpass.getuser()}'
-    # else:  # HPC/DATA_DIR
-    #     print("Running on HPC/DATA_DIR - using current working directory")
-    #     return os.getcwd()
     # Try multiple possible paths
     possible_paths = [
-        f'/home/{getpass.getuser()}/ENET-PYTORCH-25-V3/',  # Home directory + project        
-        os.getcwd(),                                     # Current working directory
-        f'/home/{getpass.getuser()}/',               # Path for workstation
+        f'/home/{getpass.getuser()}/ENET-PYTORCH-25-V3/',  # Legacy project location
+        os.getcwd(),                                    # Current project location
+        f'/home/{getpass.getuser()}/',                    # Legacy data location
     ]
     
     # Check each path to see if it contains the dataset
     for path in possible_paths:
-        test_path = os.path.join(path, 'data', 'DATA2_DATA3_20241110', 'train_img')
+        test_path = os.path.join(path, 'data', 'DATAA_DATAB_20241110', 'train_img')
         print(f"Checking for data at: {test_path}")
         if os.path.exists(test_path):
             print(f"Found data at: {path}")
@@ -69,8 +63,8 @@ def get_system_type():
     # If no path contains the data, add an explicit error message
     print("ERROR: Could not find dataset in any of these locations:")
     for path in possible_paths:
-        print(f"  - {path}/DATA2_DATA3_20241110/train_img")
-    print("\nPlease specify the correct data path using the --data_dir argument.")
+        print(f"  - {path}/DATAA_DATAB_20241110/train_img")
+    print("\nRun from a project root containing data/DATAA_DATAB_20241110/train_img.")
     sys.exit(1)
 
 def parse_args():
@@ -176,19 +170,17 @@ def parse_args():
     parser.add_argument(
         '--dataset', 
         type=str, 
-        default='DATA1_DATA2_DATA3_20241110',
-        help='Dataset to use (default: DATA1_DATA2_DATA3_20241110)'
+        default='DATA1_DATAA_DATAB_20241110',
+        help='Dataset to use (default: DATA1_DATAA_DATAB_20241110)'
     )
     
     parser.add_argument(
-        '--split_mode',
-        type=str,
-        choices=['dynamic', 'presplit'],
+        '--split_mode', type=str, choices=['dynamic', 'presplit'],
         default='dynamic',
-        help='Split mode: "dynamic" generates splits dynamically, "presplit" uses pre-generated CSV files (default: dynamic)'
+        help='Use presplit with --folds_dir for reproduction from fixed CSVs. Dynamic mode supports reference reconstruction or alternative splits (default: dynamic, retained for compatibility).'
     )
     parser.add_argument('--folds_dir', type=str, default=None,
-                        help='Use these fixed train/val/calibration/test CSVs with --split_mode presplit')
+                        help='Directory containing fixed train/val/calibration/test CSVs; requires --split_mode presplit')
     parser.add_argument('--output_base_dir', type=str, default=None,
                         help='Isolated parent for this seed run; default is res/train/pred/<experiment>/<dataset>')
     
@@ -241,8 +233,8 @@ def parse_args():
         default='historical_refno',
         help=(
             'Grouping used for dynamic split assignment. '
-            'historical_refno reproduces the original refno-based folds; '
-            'patient_key uses folder||refno for a new corrected split.'
+            'historical_refno reconstructs the reference raw-refno assignment; '
+            'patient_key generates an alternative split using folder||refno.'
         )
     )
 
@@ -380,18 +372,16 @@ def split_list(a, n, trainval_seed=42):
 
 def generate_dynamic_splits(data_working_dir, dataset, n_folds=5, test_split_ratio=0.25, trainval_seed=42, test_seed=42, img_type="raw", split_identity="historical_refno"):
     """
-    Generate train/val/test/calibrate splits dynamically without saving CSV files.
-    
-    Args:
-        data_working_dir (str): Working directory path for data
-        dataset (str): Dataset name
-        n_folds (int): Number of cross-validation folds
-        test_split_ratio (float): Test/calibration split ratio
-        trainval_seed (int): Data seed for train/val split
-        test_seed (int): Data seed for test split
+    Generate split data in memory for reconstruction or alternative splitting.
 
-    Returns:
-        dict: Dictionary containing split data
+    For DATA1_DATAA_DATAB_20241110 with historical_refno, reconstruct the
+    reference raw-refno protocol, then assign additional eligible images
+    without reshuffling the reference pool.
+
+    With patient_key, generate an alternative assignment using folder||refno.
+    Use presplit mode with frozen reference CSVs for manuscript reproduction.
+
+    Returns a dictionary of train/validation folds, calibration, and final test.
     """
     print(
         f"Generating dynamic splits with {n_folds} folds "
@@ -400,7 +390,7 @@ def generate_dynamic_splits(data_working_dir, dataset, n_folds=5, test_split_rat
     )
     
     # Read metadata
-    if dataset == "DATA2_DATA3_20241110" or dataset == "DATA1_DATA2_DATA3_20241110":
+    if dataset == "DATAA_DATAB_20241110" or dataset == "DATA1_DATAA_DATAB_20241110":
         metadata_path = os.path.join(data_working_dir, f'data/{dataset}/metadata_exc_nnunet.csv')
         print(f"  Loading metadata from: {metadata_path}")
         df = pd.read_csv(metadata_path)  # <-- load first!
@@ -409,7 +399,7 @@ def generate_dynamic_splits(data_working_dir, dataset, n_folds=5, test_split_rat
         print(f"  Loading metadata from: {metadata_path}")
         df = pd.read_csv(metadata_path)  # <-- load first!
     else:
-        raise ValueError(f"Unknown dataset: {dataset}. Supported datasets are: DATA2_DATA3_20241110, DATA1_DATA2_DATA3_20241110, DATA1_2025")
+        raise ValueError(f"Unknown dataset: {dataset}. Supported datasets are: DATAA_DATAB_20241110, DATA1_DATAA_DATAB_20241110, DATA1_2025")
 
     df = add_patient_key_if_missing(df)
     # Reconstruct valid filepaths per image using the 'folder' column
@@ -425,8 +415,8 @@ def generate_dynamic_splits(data_working_dir, dataset, n_folds=5, test_split_rat
 
         if folder in ['DATA1', 'DATA1']:
             return os.path.join('data', 'DATA1_2025', img_folder, row['filename'])
-        elif folder in ['DATA2', 'DATA2', 'DATA3', 'DATA2_DATA3_20241110']:
-            return os.path.join('data', 'DATA2_DATA3_20241110', img_folder, row['filename'])
+        elif folder in ['DATAA', 'DATAA', 'DATAB', 'DATAA_DATAB_20241110']:
+            return os.path.join('data', 'DATAA_DATAB_20241110', img_folder, row['filename'])
         else:
             raise ValueError(f"Unexpected folder name: {folder}")
 
@@ -441,7 +431,7 @@ def generate_dynamic_splits(data_working_dir, dataset, n_folds=5, test_split_rat
     print(f"  Test samples: {len(test_df)}")
     
     # Split assignment identity.
-    # Historical mode MUST use raw refno without casting to string.
+    # Reference reconstruction MUST use raw refno without casting to string.
     if split_identity == "historical_refno":
         split_group_col = "refno"
     elif split_identity == "patient_key":
@@ -455,20 +445,22 @@ def generate_dynamic_splits(data_working_dir, dataset, n_folds=5, test_split_rat
 
     train_patients = [x for _, x in train_df.groupby(split_group_col)]
     
-    # Split test into test + calibration using stratified sampling based on EASI_truth
-    # Split test into calibration/final-test
+    # Assign held-out groups to calibration and final test using EASI-bin stratification.
     print("  Performing calibration/test split...")
 
-    if split_identity == "historical_refno" and dataset == "DATA1_DATA2_DATA3_20241110":
+    if split_identity == "historical_refno" and dataset == "DATA1_DATAA_DATAB_20241110":
 
-        # These 3 images were not eligible in the historical split
+        # Preserve the reference calibration/test assignment after the completed
+        # metadata update: split the reference pool first, then assign these three
+        # additional eligible images to their existing refno-group partitions.
         restored_filenames = {
             "02109_wk04_2.jpg",  # -> test
             "03052_wk04.jpg",    # -> calibration
             "05048_wk00.jpg",    # -> test
         }
 
-        # Recreate the exact historical 1222-image pool
+        # Recreate the reference 1222-image pool before assigning additional images.
+        # Include additional images without changing the reference assignment.
         old_test_df = test_df[
             ~test_df["filename"].isin(restored_filenames)
         ].copy()
@@ -480,7 +472,7 @@ def generate_dynamic_splits(data_working_dir, dataset, n_folds=5, test_split_rat
         assert len(old_test_df) == 1222
         assert len(restored_df) == 3
 
-        # Exact historical calibration/test split
+        # Apply the reference calibration/test assignment to the reference pool.
         final_test_df, calibrate_df = stratified_calibration_split_dynamic(
             old_test_df,
             test_split_ratio=test_split_ratio,
@@ -491,7 +483,7 @@ def generate_dynamic_splits(data_working_dir, dataset, n_folds=5, test_split_rat
         assert len(calibrate_df) == 351
         assert len(final_test_df) == 871
 
-        # Add each restored image back to its refno's historical partition
+        # Include additional images without changing the reference assignment.
         cal_refnos = set(calibrate_df["refno"])
         test_refnos = set(final_test_df["refno"])
 
@@ -514,7 +506,7 @@ def generate_dynamic_splits(data_working_dir, dataset, n_folds=5, test_split_rat
         )
 
     else:
-        # New corrected split using the chosen grouping identity
+        # Generate an alternative split using the chosen grouping identifier.
         final_test_df, calibrate_df = stratified_calibration_split_dynamic(
             test_df,
             test_split_ratio=test_split_ratio,
@@ -527,7 +519,7 @@ def generate_dynamic_splits(data_working_dir, dataset, n_folds=5, test_split_rat
     print(f"  Final test REAL patients: {final_test_df['patient_key'].nunique()}")
     print(f"  Calibration REAL patients: {calibrate_df['patient_key'].nunique()}")
     
-    # Create 5 folds using GroupKFold logic (adapted)
+    # Create folds using the reference shuffled-group algorithm, not GroupKFold.
     folds = split_list(train_patients, n_folds, trainval_seed)
     
     fold_data = {}
@@ -1651,7 +1643,7 @@ def main():
     if (args.output_base_dir is not None
             and 'ec3_DATA1_only/five_seed/' in os.path.abspath(args.output_base_dir).replace('\\', '/')
             and args.pipeline_seed != 42):
-        raise ValueError('Figure S8 DATA1-only sweep requires fixed --pipeline_seed 42; only --model_seed varies')
+        raise ValueError('This fixed-pipeline seed sweep requires --pipeline_seed 42; only --model_seed varies')
     n_folds = args.n_folds
     test_split_ratio = args.test_split_ratio
     pipeline_seed = args.pipeline_seed

@@ -1,29 +1,24 @@
 #!/usr/bin/env python3
 """
-Recreate the exact historical ENET train/validation/calibration/test splits.
+Recreate and verify the reference ENET data splits.
 
-This script mirrors the split logic used by the training pipeline in
-"historical_refno" mode for DATA1_DATA2_DATA3_20241110:
+The reference split preserves the assignment used for the reported experiments:
 
-1. Training/development rows are split into 5 folds by RAW refno using the
-   historical shuffled-group algorithm (NOT sklearn GroupKFold).
-2. The currently eligible 1225-image held-out pool is reduced to the exact
-   historical 1222-image pool by temporarily removing the three Fitzpatrick
-   rows that were missing historically.
-3. The historical calibration/test split is recreated on those 1222 images
-   using raw refno + EASI-bin stratification + random seed 42.
-4. The three restored images are then added back to the same partition as
-   their refno, yielding the corrected canonical:
-       calibration = 352 images
-       final test  = 873 images
-5. The generated CSVs are saved to a separate recreation folder and compared
-   against metadata_folds_historical/. The frozen historical folder is never
-   overwritten.
+1. Assign development images to five folds using the reference shuffled-group
+   algorithm, grouping by raw refno rather than sklearn GroupKFold.
+2. Reproduce the calibration/test assignment on the reference held-out pool
+   of 1222 images, using raw refno, EASI-bin stratification, and seed 42.
+3. Include the three additional eligible images in the existing partition
+   of their refno group, without changing the reference-pool assignment.
+4. Write the resulting calibration (352 images) and final-test (873 images)
+   CSVs to a separate directory and compare them with the frozen reference
+   split files. Never overwrite the frozen reference directory.
 
-IMPORTANT:
-    raw refno is deliberately used for SPLIT ASSIGNMENT because that is what
-    reproduces the historical experiments. patient_key = folder||refno is also
-    retained for auditing/counting true patients.
+The source metadata update is complete. The reference-pool reconstruction
+is retained solely to preserve the assignment used for the reported experiments.
+
+Split assignment uses raw refno for reproducibility. Patient counts and
+patient-level audits use patient_key = folder||refno.
 """
 
 import argparse
@@ -36,7 +31,7 @@ import numpy as np
 import pandas as pd
 
 
-DEFAULT_DATASET = "DATA1_DATA2_DATA3_20241110"
+DEFAULT_DATASET = "DATA1_DATAA_DATAB_20241110"
 DEFAULT_N_FOLDS = 5
 DEFAULT_TRAINVAL_SEED = 42
 DEFAULT_TEST_SEED = 42
@@ -53,9 +48,10 @@ RESTORED_FILENAMES = {
 
 def add_patient_key_if_missing(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Add the true dataset-specific patient identifier for auditing.
+    Add the dataset-specific patient identifier when absent.
 
-    Split assignment in historical mode still uses raw refno.
+    Reference split assignment uses raw refno. Counts and auditing use
+    folder||refno when both source columns are available.
     """
     df = df.copy()
 
@@ -76,14 +72,10 @@ def add_patient_key_if_missing(df: pd.DataFrame) -> pd.DataFrame:
 
 def split_list(a, n, trainval_seed=42):
     """
-    Historical train/validation fold assignment.
+    Apply the reference shuffled-group train/validation assignment.
 
-    This intentionally mirrors the training code:
-        random.seed(trainval_seed)
-        random.shuffle(a)
-        split into n approximately equal chunks
-
-    Each element of 'a' is one raw-refno dataframe.
+    Seed Python random, shuffle raw-refno dataframe groups, and divide the
+    shuffled list into approximately equal group-count chunks.
     """
     random.seed(trainval_seed)
     random.shuffle(a)
@@ -106,9 +98,10 @@ def stratified_calibration_split_dynamic(
     grouping_col="refno",
 ):
     """
-    Mirror the training pipeline's historical calibration/test split exactly.
+    Apply the calibration/test grouping and stratification protocol.
 
-    For historical reproduction, grouping_col MUST be "refno".
+    Reference reconstruction uses grouping_col="refno". The patient_key
+    option supports an alternative patient-grouped assignment.
     """
     np.random.seed(random_seed)
     random.seed(random_seed)
@@ -126,7 +119,7 @@ def stratified_calibration_split_dynamic(
     if "EASI_truth" not in test_df.columns:
         print(
             "WARNING: EASI_truth not found. "
-            "Falling back to historical random grouped split."
+            "Falling back to a random grouped split; EASI-stratified reconstruction is unavailable."
         )
 
         test_patients = [
@@ -153,7 +146,7 @@ def stratified_calibration_split_dynamic(
 
         return final_test_df, calibrate_df
 
-    # Historical behaviour: first EASI_truth per raw refno.
+    # Reference rule: first aggregated EASI_truth per raw refno.
     patient_groups = (
         test_df.groupby(patient_col)
         .agg({"EASI_truth": "first"})
@@ -172,7 +165,7 @@ def stratified_calibration_split_dynamic(
         right=False,
     )
 
-    print("  Historical EASI distribution in held-out refno groups:")
+    print("  Reference-pool EASI distribution in held-out refno groups:")
     easi_dist = (
         patient_groups["easi_bin"]
         .value_counts()
@@ -196,7 +189,7 @@ def stratified_calibration_split_dynamic(
         if len(bin_keys) == 0:
             continue
 
-        # EXACT historical rule.
+        # Reference calibration-group sampling rule.
         n_calibrate = max(
             1,
             int(len(bin_keys) * test_split_ratio),
@@ -238,13 +231,10 @@ def make_historical_folds(
     trainval_seed: int,
 ):
     """
-    Recreate the exact historical 5 train/validation folds.
+    Recreate reference train/validation folds.
 
-    IMPORTANT:
-    This is NOT sklearn GroupKFold.
-    It mirrors generate_dynamic_splits():
-        train_patients = [x for _, x in train_df.groupby("refno")]
-        folds = split_list(train_patients, n_folds, trainval_seed)
+    Group by raw refno and use split_list()'s shuffled-group algorithm.
+    This is not sklearn GroupKFold.
     """
     train_patients = [
         x for _, x in train_df.groupby("refno")
@@ -292,14 +282,14 @@ def generate_exact_historical_splits(
     trainval_seed: int = 42,
     test_seed: int = 42,
 ):
-    """Generate the historical folds plus corrected 352/873 held-out split."""
+    """Generate reference folds and the fixed 352/873 held-out split."""
     print("\n" + "=" * 78)
-    print("RECREATING EXACT HISTORICAL ENET SPLITS")
+    print("RECREATING REFERENCE ENET SPLITS")
     print("=" * 78)
     print(f"Metadata:      {metadata_path}")
     print(f"Trainval seed: {trainval_seed}")
     print(f"Test seed:     {test_seed}")
-    print("Split identity: raw refno (historical)")
+    print("Split assignment identifier: raw refno (reference protocol)")
     print("=" * 78)
 
     df = pd.read_csv(metadata_path)
@@ -330,12 +320,12 @@ def generate_exact_historical_splits(
 
     print(
         f"\nTraining/development: {len(train_df)} images, "
-        f"{train_df['refno'].nunique()} historical refno groups, "
+        f"{train_df['refno'].nunique()} reference refno groups, "
         f"{train_df['patient_key'].nunique()} real patients"
     )
     print(
         f"Eligible held-out:    {len(test_df)} images, "
-        f"{test_df['refno'].nunique()} historical refno groups, "
+        f"{test_df['refno'].nunique()} reference refno groups, "
         f"{test_df['patient_key'].nunique()} real patients"
     )
 
@@ -352,7 +342,7 @@ def generate_exact_historical_splits(
             )
 
     # ------------------------------------------------------------
-    # EXACT historical calibration/test recreation
+    # Reference calibration/test reconstruction
     # ------------------------------------------------------------
     old_test_df = test_df[
         ~test_df["filename"].isin(RESTORED_FILENAMES)
@@ -364,21 +354,21 @@ def generate_exact_historical_splits(
 
     if len(old_test_df) != 1222:
         raise AssertionError(
-            f"Expected exact historical pool of 1222 images, "
+            f"Expected reference pool of 1222 images, "
             f"found {len(old_test_df)}."
         )
 
     if len(restored_df) != 3:
         found = sorted(restored_df["filename"].astype(str).tolist())
         raise AssertionError(
-            "Expected all 3 restored images. "
+            "Expected all three additional eligible images. "
             f"Found {len(restored_df)}: {found}"
         )
 
-    print("\nHistorical held-out reconstruction:")
+    print("\nReference held-out reconstruction:")
     print("  Current eligible pool:       1225")
-    print("  Temporarily remove restored:    3")
-    print("  Historical split pool:       1222")
+    print("  Set aside additional images:    3")
+    print("  Reference split pool:       1222")
 
     final_test_df, calibrate_df = stratified_calibration_split_dynamic(
         old_test_df,
@@ -389,23 +379,23 @@ def generate_exact_historical_splits(
 
     if len(calibrate_df) != 351:
         raise AssertionError(
-            f"Historical calibration should be 351 images before restoration; "
+            f"Reference-pool calibration should contain 351 images before additional images are included; "
             f"got {len(calibrate_df)}."
         )
 
     if len(final_test_df) != 871:
         raise AssertionError(
-            f"Historical test should be 871 images before restoration; "
+            f"Reference-pool test should contain 871 images before additional images are included; "
             f"got {len(final_test_df)}."
         )
 
-    # Add restored images back to their refno's historical partition.
+    # Include additional images without changing the reference assignment.
     cal_refnos = set(calibrate_df["refno"])
     test_refnos = set(final_test_df["refno"])
 
     if cal_refnos & test_refnos:
         raise AssertionError(
-            "Historical raw-refno assignment overlaps between "
+            "Reference raw-refno assignment overlaps between "
             "calibration and test."
         )
 
@@ -426,8 +416,8 @@ def generate_exact_historical_splits(
 
     if assigned_restored != RESTORED_FILENAMES:
         raise AssertionError(
-            "Not all restored images could be assigned from their "
-            "historical refno partition.\n"
+            "Not all additional eligible images could be assigned from their "
+            "reference refno partition.\n"
             f"Assigned: {sorted(assigned_restored)}"
         )
 
@@ -443,13 +433,13 @@ def generate_exact_historical_splits(
 
     if len(calibrate_df) != 352:
         raise AssertionError(
-            f"Corrected calibration MUST contain 352 images; "
+            f"Fixed calibration MUST contain 352 images; "
             f"got {len(calibrate_df)}."
         )
 
     if len(final_test_df) != 873:
         raise AssertionError(
-            f"Corrected final test MUST contain 873 images; "
+            f"Fixed final test MUST contain 873 images; "
             f"got {len(final_test_df)}."
         )
 
@@ -470,7 +460,7 @@ def generate_exact_historical_splits(
             "Calibration and final test contain overlapping filenames."
         )
 
-    print("\nCorrected canonical held-out split recreated:")
+    print("\nFixed reference held-out split recreated:")
     print(
         f"  Calibration: {len(calibrate_df)} images, "
         f"{calibrate_df['patient_key'].nunique()} real patients"
@@ -480,7 +470,7 @@ def generate_exact_historical_splits(
         f"{final_test_df['patient_key'].nunique()} real patients"
     )
 
-    print("\nRestored images:")
+    print("\nAdditional eligible images:")
     for filename in sorted(RESTORED_FILENAMES):
         where = (
             "calibration"
@@ -492,7 +482,7 @@ def generate_exact_historical_splits(
         print(f"  {filename:<22} -> {where}")
 
     # ------------------------------------------------------------
-    # EXACT historical train/validation folds
+    # Reference train/validation folds
     # ------------------------------------------------------------
     fold_data = make_historical_folds(
         train_df=train_df,
@@ -500,7 +490,7 @@ def generate_exact_historical_splits(
         trainval_seed=trainval_seed,
     )
 
-    print("\nHistorical train/validation folds:")
+    print("\nReference train/validation folds:")
     for fold_idx in range(1, n_folds + 1):
         tr = fold_data[f"train_fold_{fold_idx}"]
         va = fold_data[f"val_fold_{fold_idx}"]
@@ -527,11 +517,11 @@ def save_splits(
     n_folds: int,
     overwrite: bool,
 ):
-    """Save exactly the historical metadata filenames."""
+    """Save recreated splits using the existing reference CSV filenames."""
     if output_dir.name == HISTORICAL_DIRNAME:
         raise ValueError(
             "REFUSING to write into metadata_folds_historical/. "
-            "That directory is the frozen canonical source of truth."
+            "That directory contains the frozen reference split files."
         )
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -589,11 +579,10 @@ def compare_one_csv(
     historical_path: Path,
 ):
     """
-    Compare row count, exact filename set, and filename row order.
+    Compare row counts, filename membership, and filename row order.
 
-    The split membership is identical if filename sets match.
-    Exact order matching is also reported because row order can matter for
-    strict reproducibility checks.
+    Filename-set equality establishes filename membership equality, not
+    equality of metadata values. Row-order equality is reported separately.
     """
     recreated = pd.read_csv(recreated_path)
     historical = pd.read_csv(historical_path)
@@ -630,9 +619,9 @@ def compare_to_frozen_historical(
     historical_dir: Path,
     n_folds: int,
 ):
-    """Require every recreated split to match the frozen historical split."""
+    """Require recreated filename membership to match the frozen reference files."""
     print("\n" + "=" * 78)
-    print("VERIFYING AGAINST FROZEN metadata_folds_historical/")
+    print("COMPARING MEMBERSHIP WITH FROZEN metadata_folds_historical/")
     print("=" * 78)
 
     filenames = [
@@ -712,16 +701,16 @@ def compare_to_frozen_historical(
     print("=" * 78)
 
     if failures:
-        print("HISTORICAL SPLIT REPRODUCTION: FAIL")
+        print("REFERENCE SPLIT MEMBERSHIP COMPARISON: FAIL")
         for failure in failures:
             print(f"  - {failure}")
         raise RuntimeError(
-            "Recreated split membership is not identical to "
+            "Recreated filename membership is not identical to "
             "metadata_folds_historical/."
         )
 
     print(
-        "HISTORICAL SPLIT REPRODUCTION: PASS "
+        "REFERENCE SPLIT MEMBERSHIP COMPARISON: PASS "
         "(all filename sets identical)"
     )
     print("=" * 78)
@@ -730,8 +719,8 @@ def compare_to_frozen_historical(
 def main():
     parser = argparse.ArgumentParser(
         description=(
-            "Recreate and verify the exact historical ENET split "
-            "used by the training pipeline."
+            "Recreate and compare membership of the reference ENET split "
+            "used for the reported experiments."
         )
     )
 
@@ -832,7 +821,7 @@ def main():
     if output_dir.resolve() == historical_dir.resolve():
         raise ValueError(
             "Output directory cannot be metadata_folds_historical/. "
-            "The frozen canonical split must remain untouched."
+            "The frozen reference split files must remain untouched."
         )
 
     split_data = generate_exact_historical_splits(
@@ -853,7 +842,7 @@ def main():
     if not args.no_verify:
         if not historical_dir.is_dir():
             raise FileNotFoundError(
-                "Frozen historical directory not found:\n"
+                "Frozen reference directory not found:\n"
                 f"  {historical_dir}"
             )
 

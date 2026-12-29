@@ -213,7 +213,7 @@ nnUNet_ood/*
 optuna_best_config.yaml
 
 # remove about the vision transformer
-configs/experiment/train/pred/raw/DATA2_DATA3_20241110/eczemavit/*
+configs/experiment/train/pred/raw/DATAA_DATAB_20241110/eczemavit/*
 src/models/components/ECZEMAVIT.py
 
 # Scripts
