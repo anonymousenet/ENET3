@@ -173,26 +173,34 @@ Parameters:
 - `-f all` — averages all folds for prediction (a specific fold can also be chosen)
 - `-c 2d` — uses the 2D model
 
-To evaluate segmentation predictions:
+#### Evaluate cross-validation predictions
+
+The evaluator reads the held-out case IDs for each fold from `splits_final.json` and compares that fold's saved validation masks with the corresponding ground-truth masks in `labelsTr`.
 
 ```bash
-python src/eval_seg.py --dataset Datasetxxx_SkinSeg --fold x --predictions_dir predictions/
+# Evaluate one fold
+python ensembles/eval_seg.py --dataset XX --fold 0 --predictions_dir predictions/
+
+# Evaluate every fold and compute the overall cross-validation scores
+python ensembles/eval_seg.py --dataset XX --fold all --predictions_dir predictions/
 ```
 
-Parameters:
-- `dataset` — name of the dataset folder (e.g., `Datasetxxx_SkinSeg`)
-- `fold` — which fold to evaluate (`all` evaluates all folds)
-- `predictions_dir` — path to the folder containing predicted segmentation masks
+- `--dataset` is the full dataset folder name.
+- `--fold` is a zero-based fold index or `all` for every fold in `splits_final.json`.
+- `--predictions_dir` is an optional root containing the saved validation masks. The script looks in `<predictions_dir>/<dataset>/fold_N/` or `<predictions_dir>/fold_N/` and uses the `validation/` subdirectory when present. Omit the argument to use the trained model's original `fold_N/validation/` directories.
 
-The script generates two CSV files stored in `nnUNet_results/Datasetxxx_SkinSeg/nnUNetTrainer__nnUNetPlans__2d/fold_x`:
-- `summary_metrics.csv` — average evaluation metrics
-- `detailed_metrics.csv` — per-image evaluation metrics
+The script also accepts `--configuration`, `--trainer`, and `--plans` to locate a non-default model folder, and `--raw-root` / `--preprocessed-root` / `--results-root` to override the `nnUNet_raw`, `nnUNet_preprocessed`, and `nnUNet_results` locations (each defaults to the corresponding environment variable).
 
-To aggregate results across all folds:
-```bash
-python src/evaluate_predictions.py --dataset Dataset001_SkinSeg --aggregate_folds on
+Two CSV files are written per run:
+- `detailed_metrics.csv` — per-case, per-label/region sensitivity, precision, accuracy, dice, and IoU
+- `summary_metrics.csv` — per-fold case-mean scores, plus (when `--fold all`) overall fold-mean, case-mean, and pooled scores across all folds
+
+By default these are saved to:
 ```
-Results are saved to `nnUNet_results/{dataset}/summary.csv`.
+nnUNet_results/{dataset}/{trainer}__{plans}__{configuration}/evaluation/fold_N/
+nnUNet_results/{dataset}/{trainer}__{plans}__{configuration}/evaluation/all_folds/
+```
+Override the destination with `--output-dir`.
 
 ---
 
